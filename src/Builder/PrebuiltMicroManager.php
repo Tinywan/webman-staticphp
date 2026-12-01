@@ -306,6 +306,11 @@ final class PrebuiltMicroManager
 
     private function extractArchive(string $archiveFile, string $destDir): void
     {
+        if (str_ends_with(strtolower($archiveFile), '.zip')) {
+            $this->extractZipArchive($archiveFile, $destDir);
+            return;
+        }
+
         $tar = $this->platform->isWindows() ? 'tar.exe' : 'tar';
         $process = new Process([$tar, '-xf', $archiveFile, '-C', $destDir]);
         $process->setTimeout(120);
@@ -314,6 +319,38 @@ final class PrebuiltMicroManager
         if (!$process->isSuccessful()) {
             $error = trim($process->getErrorOutput() ?: $process->getOutput());
             throw new RuntimeException("Failed to extract {$archiveFile}: {$error}");
+        }
+    }
+
+    private function extractZipArchive(string $archiveFile, string $destDir): void
+    {
+        if (class_exists(\ZipArchive::class)) {
+            $zip = new \ZipArchive();
+            $opened = $zip->open($archiveFile);
+            if ($opened !== true) {
+                throw new RuntimeException("Failed to open zip archive {$archiveFile} (code: {$opened})");
+            }
+            $extracted = $zip->extractTo($destDir);
+            $zip->close();
+            if (!$extracted) {
+                throw new RuntimeException("Failed to extract zip archive {$archiveFile} into {$destDir}");
+            }
+            return;
+        }
+
+        $cmd = $this->platform->isWindows()
+            ? ['tar.exe', '-xf', $archiveFile, '-C', $destDir]
+            : ['unzip', '-o', $archiveFile, '-d', $destDir];
+
+        $process = new Process($cmd);
+        $process->setTimeout(120);
+        $process->run();
+
+        if (!$process->isSuccessful()) {
+            $error = trim($process->getErrorOutput() ?: $process->getOutput());
+            throw new RuntimeException(
+                "Failed to extract zip {$archiveFile}: {$error}. Install PHP ext-zip or `unzip`.",
+            );
         }
     }
 
