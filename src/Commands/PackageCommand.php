@@ -69,6 +69,12 @@ class PackageCommand extends Command
                 'Disable automatic spc binary download when missing',
             )
             ->addOption('spc-bin', null, InputOption::VALUE_REQUIRED, 'Override path to existing spc binary')
+            ->addOption(
+                'proxy',
+                null,
+                InputOption::VALUE_REQUIRED,
+                'HTTP/SOCKS5 proxy URL (e.g. http://127.0.0.1:7897)',
+            )
             ->addOption('output', 'O', InputOption::VALUE_REQUIRED, 'Custom output executable path')
             ->addOption(
                 'ini',
@@ -84,6 +90,10 @@ class PackageCommand extends Command
         $spcBin = (string) $input->getOption('spc-bin');
         if ($spcBin !== '') {
             $override['spc']['binary'] = $spcBin;
+        }
+        $proxyOption = (string) $input->getOption('proxy');
+        if ($proxyOption !== '') {
+            $override['spc']['proxy'] = $proxyOption;
         }
         $phpVerOption = (string) $input->getOption('php-version');
         if ($phpVerOption !== '') {

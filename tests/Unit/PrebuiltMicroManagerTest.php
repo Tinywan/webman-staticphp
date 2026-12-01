@@ -57,3 +57,21 @@ test('selects latest windows archive from html', function (): void {
 
     expect($manager->selectLatestArchiveFromHtml($html, '8.5', 'windows-x64'))->toBe('php-8.5.13-micro-win.zip');
 });
+
+test('rejects mismatched unix preset for windows target', function (): void {
+    $config = PluginConfig::fromProject('/tmp/demo');
+    $platform = new PlatformDetector('Windows', 'AMD64');
+    $manager = new PrebuiltMicroManager($config, $platform, new SpcManager($config, $platform));
+
+    expect(static fn() => $manager->resolvePreset('common', 'windows-x64'))
+        ->toThrow(RuntimeException::class, 'only provides Linux/macOS binaries');
+});
+
+test('rejects mismatched windows preset for linux target', function (): void {
+    $config = PluginConfig::fromProject('/tmp/demo');
+    $platform = new PlatformDetector('Windows', 'AMD64');
+    $manager = new PrebuiltMicroManager($config, $platform, new SpcManager($config, $platform));
+
+    expect(static fn() => $manager->resolvePreset('spc-max', 'linux-x86_64'))
+        ->toThrow(RuntimeException::class, 'only provides Windows binaries');
+});

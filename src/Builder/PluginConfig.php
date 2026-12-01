@@ -99,6 +99,23 @@ final class PluginConfig
         return max(1, (int) ($this->config['spc']['parallel'] ?? 10));
     }
 
+    public function proxy(): string
+    {
+        $configured = trim((string) ($this->config['spc']['proxy'] ?? ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        foreach (['SPC_PROXY', 'HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy'] as $envKey) {
+            $value = getenv($envKey);
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return '';
+    }
+
     public function phpVersion(): string
     {
         return (string) ($this->config['craft']['php_version'] ?? '8.5');

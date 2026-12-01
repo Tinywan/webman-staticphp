@@ -71,7 +71,15 @@ final class SpcManager
 
         $url = $this->config->spcDownloadBaseUrl() . '/LATEST_VERSION.txt';
         $curl = $this->platform->isWindows() ? 'curl.exe' : 'curl';
-        $process = new Process([$curl, '-fsSL', $url]);
+        $cmd = [$curl, '-fsSL'];
+        $proxy = $this->config->proxy();
+        if ($proxy !== '') {
+            $cmd[] = '-x';
+            $cmd[] = $proxy;
+        }
+        $cmd[] = $url;
+
+        $process = new Process($cmd);
         $process->setTimeout(30);
         $process->run();
 
@@ -135,7 +143,13 @@ final class SpcManager
             mkdir($workDir, 0o777, true);
         }
 
-        $process = new Process(array_merge([$this->binaryPath()], $arguments), $workDir);
+        $env = null;
+        $proxy = $this->config->proxy();
+        if ($proxy !== '') {
+            $env = ['SPC_PROXY' => $proxy];
+        }
+
+        $process = new Process(array_merge([$this->binaryPath()], $arguments), $workDir, $env);
         $process->setTimeout($timeout);
         return $process;
     }
@@ -143,13 +157,25 @@ final class SpcManager
     private function downloadFile(string $url, string $destination): void
     {
         $curl = $this->platform->isWindows() ? 'curl.exe' : 'curl';
-        $process = new Process([$curl, '-fsSL', '-o', $destination, $url]);
+        $cmd = [$curl, '-fsSL'];
+        $proxy = $this->config->proxy();
+        if ($proxy !== '') {
+            $cmd[] = '-x';
+            $cmd[] = $proxy;
+        }
+        $cmd[] = '-o';
+        $cmd[] = $destination;
+        $cmd[] = $url;
+
+        $process = new Process($cmd);
         $process->setTimeout(300);
         $process->run();
 
         if (!$process->isSuccessful() || !is_file($destination)) {
             $error = trim($process->getErrorOutput() ?: $process->getOutput());
-            throw new RuntimeException("Failed to download {$url}: {$error}");
+            throw new RuntimeException(
+                "Failed to download {$url}: {$error}. If behind a firewall, pass --proxy=http://127.0.0.1:7897 or set SPC_PROXY.",
+            );
         }
     }
 }

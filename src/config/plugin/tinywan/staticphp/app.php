@@ -21,6 +21,8 @@ return [
         'download_base_url' => 'https://dl.static-php.dev/v3/spc-bin',
         // 并行下载并发数
         'parallel' => 10,
+        // 可选 HTTP/SOCKS5 代理（如 http://127.0.0.1:7897），留空则自动读取 SPC_PROXY / HTTPS_PROXY / HTTP_PROXY
+        'proxy' => '',
     ],
 
     'prebuilt' => [

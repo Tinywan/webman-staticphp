@@ -65,12 +65,35 @@ final class PrebuiltMicroManager
         return $normalized;
     }
 
+    /**
+     * @var list<string>
+     */
+    private const WINDOWS_PRESETS = ['spc-max', 'spc-min'];
+
+    /**
+     * @var list<string>
+     */
+    private const UNIX_PRESETS = ['common', 'bulk', 'gnu-bulk', 'minimal'];
+
     public function resolvePreset(?string $preset, string $target): string
     {
         $raw = strtolower(trim((string) $preset));
         if ($raw === '' || $raw === 'auto') {
             return $target === self::TARGET_WINDOWS_X64 ? 'spc-max' : 'common';
         }
+
+        if ($target === self::TARGET_WINDOWS_X64 && in_array($raw, self::UNIX_PRESETS, true)) {
+            throw new RuntimeException(
+                "Preset '{$raw}' only provides Linux/macOS binaries. For target 'windows-x64', use --prebuilt=spc-max, --prebuilt=spc-min, or --prebuilt=auto.",
+            );
+        }
+
+        if ($target !== self::TARGET_WINDOWS_X64 && in_array($raw, self::WINDOWS_PRESETS, true)) {
+            throw new RuntimeException(
+                "Preset '{$raw}' only provides Windows binaries. For target '{$target}', use --prebuilt=common, --prebuilt=bulk, --prebuilt=minimal, or --prebuilt=auto.",
+            );
+        }
+
         return $raw;
     }
 
@@ -225,13 +248,23 @@ final class PrebuiltMicroManager
     private function httpGet(string $url): string
     {
         $curl = $this->platform->isWindows() ? 'curl.exe' : 'curl';
-        $process = new Process([$curl, '-fsSL', $url]);
+        $cmd = [$curl, '-fsSL'];
+        $proxy = $this->config->proxy();
+        if ($proxy !== '') {
+            $cmd[] = '-x';
+            $cmd[] = $proxy;
+        }
+        $cmd[] = $url;
+
+        $process = new Process($cmd);
         $process->setTimeout(60);
         $process->run();
 
         if (!$process->isSuccessful()) {
             $error = trim($process->getErrorOutput() ?: $process->getOutput());
-            throw new RuntimeException("Failed to fetch {$url}: {$error}");
+            throw new RuntimeException(
+                "Failed to fetch {$url}: {$error}. If behind a firewall/DNS restriction, pass --proxy=http://127.0.0.1:7897 or set SPC_PROXY.",
+            );
         }
 
         return $process->getOutput();
@@ -249,13 +282,25 @@ final class PrebuiltMicroManager
     private function downloadFile(string $url, string $destination): void
     {
         $curl = $this->platform->isWindows() ? 'curl.exe' : 'curl';
-        $process = new Process([$curl, '-fsSL', '-o', $destination, $url]);
+        $cmd = [$curl, '-fsSL'];
+        $proxy = $this->config->proxy();
+        if ($proxy !== '') {
+            $cmd[] = '-x';
+            $cmd[] = $proxy;
+        }
+        $cmd[] = '-o';
+        $cmd[] = $destination;
+        $cmd[] = $url;
+
+        $process = new Process($cmd);
         $process->setTimeout(300);
         $process->run();
 
         if (!$process->isSuccessful() || !is_file($destination)) {
             $error = trim($process->getErrorOutput() ?: $process->getOutput());
-            throw new RuntimeException("Failed to download {$url}: {$error}");
+            throw new RuntimeException(
+                "Failed to download {$url}: {$error}. If behind a firewall/DNS restriction, pass --proxy=http://127.0.0.1:7897 or set SPC_PROXY.",
+            );
         }
     }
 
